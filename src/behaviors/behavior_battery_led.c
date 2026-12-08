@@ -235,16 +235,25 @@ static void start_pattern(enum led_pattern pattern, enum led_color color) {
 }
 
 /* Notify only on transition to a connected transport, not on USB power alone. */
+#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 static bool ble_was_connected;
 static bool usb_was_ready;
+#endif
 static bool status_led_initialized;
 
+#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) && (defined(CONFIG_ZMK_BLE) || defined(CONFIG_ZMK_USB))
 static int connection_status_listener(const zmk_event_t *eh) {
     if (!status_led_initialized) {
         return ZMK_EV_EVENT_BUBBLE;
     }
-    bool ble_connected = zmk_ble_active_profile_is_connected();
-    bool usb_ready = zmk_usb_get_conn_state() == ZMK_USB_CONN_HID;
+    bool ble_connected = false;
+    bool usb_ready = false;
+#if defined(CONFIG_ZMK_BLE)
+    ble_connected = zmk_ble_active_profile_is_connected();
+#endif
+#if defined(CONFIG_ZMK_USB)
+    usb_ready = zmk_usb_get_conn_state() == ZMK_USB_CONN_HID;
+#endif
     bool newly_connected = (ble_connected && !ble_was_connected) ||
                            (usb_ready && !usb_was_ready);
     ble_was_connected = ble_connected;
@@ -256,8 +265,13 @@ static int connection_status_listener(const zmk_event_t *eh) {
 }
 
 ZMK_LISTENER(champad_connection_status, connection_status_listener);
+#if defined(CONFIG_ZMK_BLE)
 ZMK_SUBSCRIPTION(champad_connection_status, zmk_ble_active_profile_changed);
+#endif
+#if defined(CONFIG_ZMK_USB)
 ZMK_SUBSCRIPTION(champad_connection_status, zmk_usb_conn_state_changed);
+#endif
+#endif
 
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                      struct zmk_behavior_binding_event event) {
