@@ -1,16 +1,8 @@
-# Mizugame25
+# Champad nano
 
-ZMK firmware for the Mizugame25 macro pad.
-
-Hardware baseline:
-- Seeed Studio XIAO nRF52840
-- 4 x 5 key matrix (20 key positions)
-- EC12/EC11-compatible rotary encoder with push switch
-- Five side tactile switches
-
-Current firmware stage:
-- Basic drawing keymap
-- Direct Shift / GUI / Alt / Space hold behavior
-- Side-key shortcuts
-- Encoder mapped to [ and ]
-- Combos and additional layers to be added later
+ZMK v0.3 firmware for XIAO nRF52840.
+4 x 5 matrix, 19 populated positions, COL2ROW diodes.
+SW1–SW14: A–N. Five-way: Up, Down, Left, Right, O.
+SW12+SW13+SW14: battery LED, 50 ms combo.
+Blue >=70%, green >=40%, yellow >=20%, red <20%.
+LED blinks for 3 seconds.

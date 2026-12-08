@@ -10,7 +10,7 @@
 #include <zmk/battery.h>
 
 /*
- * HoshinoUtsuro Battery / Status LED behavior
+ * Champad nano Battery / Status LED behavior
  *
  * XIAO nRF52840 onboard RGB USER LED:
  *   led0 / Red   = P0.26 GPIO_ACTIVE_LOW
@@ -104,9 +104,9 @@ static void show_color(enum led_color color) {
 }
 
 static enum led_color battery_color_from_percent(uint8_t percent) {
-    if (percent >= 90) {
+    if (percent >= 70) {
         return LED_COLOR_BLUE;
-    } else if (percent >= 50) {
+    } else if (percent >= 40) {
         return LED_COLOR_GREEN;
     } else if (percent >= 20) {
         return LED_COLOR_YELLOW;

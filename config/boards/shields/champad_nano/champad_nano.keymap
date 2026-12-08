@@ -1,0 +1,25 @@
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+
+/ {
+    combos {
+        compatible = "zmk,combos";
+        battery_check {
+            timeout-ms = <50>;
+            key-positions = <11 12 13>;
+            layers = <0>;
+            bindings = <&bat_led 0>;
+        };
+    };
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <
+                &kp A &kp B &kp C &kp D &kp E
+                &kp F &kp G &kp H &kp I &kp J
+                &kp K &kp L &kp M &kp N
+                &kp UP &kp DOWN &kp LEFT &kp RIGHT &kp O
+            >;
+        };
+    };
+};
