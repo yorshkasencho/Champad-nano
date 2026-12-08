@@ -8,6 +8,11 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 #include <zmk/battery.h>
+#include <zmk/ble.h>
+#include <zmk/usb.h>
+#include <zmk/event_manager.h>
+#include <zmk/events/ble_active_profile_changed.h>
+#include <zmk/events/usb_conn_state_changed.h>
 
 /*
  * Champad nano Battery / Status LED behavior
@@ -229,6 +234,31 @@ static void start_pattern(enum led_pattern pattern, enum led_color color) {
     k_work_schedule(&led_work, K_NO_WAIT);
 }
 
+/* Notify only on transition to a connected transport, not on USB power alone. */
+static bool ble_was_connected;
+static bool usb_was_ready;
+static bool status_led_initialized;
+
+static int connection_status_listener(const zmk_event_t *eh) {
+    if (!status_led_initialized) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    bool ble_connected = zmk_ble_active_profile_is_connected();
+    bool usb_ready = zmk_usb_get_conn_state() == ZMK_USB_CONN_HID;
+    bool newly_connected = (ble_connected && !ble_was_connected) ||
+                           (usb_ready && !usb_was_ready);
+    ble_was_connected = ble_connected;
+    usb_was_ready = usb_ready;
+    if (newly_connected) {
+        start_pattern(LED_PATTERN_TRIPLE, LED_COLOR_BLUE);
+    }
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(champad_connection_status, connection_status_listener);
+ZMK_SUBSCRIPTION(champad_connection_status, zmk_ble_active_profile_changed);
+ZMK_SUBSCRIPTION(champad_connection_status, zmk_usb_conn_state_changed);
+
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                      struct zmk_behavior_binding_event event) {
     switch (binding->param1) {
@@ -285,6 +315,7 @@ static int behavior_battery_led_init(const struct device *dev) {
     show_color(LED_COLOR_OFF);
 
     k_work_init_delayable(&led_work, led_work_handler);
+    status_led_initialized = true;
 
     return 0;
 }
