@@ -4,6 +4,11 @@
 / {
     combos {
         compatible = "zmk,combos";
+        studio_access {
+            timeout-ms = <100>;
+            key-positions = <0 1 2>;
+            bindings = <&studio_unlock>;
+        };
         battery_check {
             timeout-ms = <50>;
             key-positions = <11 12 13>;
@@ -14,12 +19,34 @@
     keymap {
         compatible = "zmk,keymap";
         default_layer {
+            display-name = "Base";
             bindings = <
                 &kp A &kp B &kp C &kp D &kp E
                 &kp F &kp G &kp H &kp I &kp J
                 &kp K &kp L &kp M &kp N
                 &kp LEFT &kp O &kp UP &kp RIGHT &kp DOWN
             >;
+        };
+        extra_layer_1 {
+            status = "reserved";
+        };
+        extra_layer_2 {
+            status = "reserved";
+        };
+        extra_layer_3 {
+            status = "reserved";
+        };
+        extra_layer_4 {
+            status = "reserved";
+        };
+        extra_layer_5 {
+            status = "reserved";
+        };
+        extra_layer_6 {
+            status = "reserved";
+        };
+        extra_layer_7 {
+            status = "reserved";
         };
     };
 };

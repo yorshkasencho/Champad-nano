@@ -3,3 +3,5 @@ include:
     shield: settings_reset
   - board: seeeduino_xiao_ble
     shield: champad_nano
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_ZMK_STUDIO=y
