@@ -42,5 +42,8 @@ manifest:
   - name: zmk-feature-runtime-combo
     remote: cormoran
     revision: d9490e7b5d41c516221d131241009e81740efcee
+  - name: zmk-module-settings-rpc
+    remote: cormoran
+    revision: main
   self:
     path: config
