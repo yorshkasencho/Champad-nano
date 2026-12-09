@@ -1,14 +1,10 @@
 #include <behaviors.dtsi>
+#include <behaviors/runtime_macro.dtsi>
 #include <dt-bindings/zmk/keys.h>
 
 / {
     combos {
         compatible = "zmk,combos";
-        studio_access {
-            timeout-ms = <100>;
-            key-positions = <0 1 2>;
-            bindings = <&studio_unlock>;
-        };
         battery_check {
             timeout-ms = <50>;
             key-positions = <11 12 13>;
