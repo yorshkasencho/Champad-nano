@@ -96,6 +96,10 @@ LED_SETTING(champad_battery_count, "battery_count", 6, 0, 10);
 LED_SETTING(champad_battery_interval_ms, "battery_interval_ms", 250, 50, 1000);
 LED_SETTING(champad_layer_count, "layer_count", 3, 0, 10);
 LED_SETTING(champad_layer_interval_ms, "layer_interval_ms", 120, 50, 1000);
+/* 0: transition blink, 1: steady while the layer is active. */
+LED_SETTING(champad_layer_mode, "layer_mode", 1, 0, 1);
+/* 0 preserves each behavior's original tapping term. */
+LED_SETTING(champad_tapping_term_ms, "tapping_term_ms", 0, 0, 1000);
 LED_SETTING(champad_battery_70_100_color, "battery_70_100_color", 3, 0, 7);
 LED_SETTING(champad_battery_40_69_color, "battery_40_69_color", 2, 0, 7);
 LED_SETTING(champad_battery_20_39_color, "battery_20_39_color", 4, 0, 7);
@@ -121,6 +125,33 @@ static int32_t read_led_setting(const struct zmk_custom_setting *setting, int32_
 #else
 #define LED_GET(name, fallback, lo, hi) (fallback)
 #endif
+
+/* Called by the upstream hold-tap driver at the start of each press. */
+int champad_runtime_tapping_term_ms(int fallback) {
+    int value = LED_GET(tapping_term_ms, 0, 0, 1000);
+    return value == 0 ? fallback : (value < 50 ? 50 : value);
+}
+
+#if CHAMPAD_LED_SETTINGS
+static const struct zmk_custom_setting *const layer_colors[] = {
+    &champad_layer_0_color, &champad_layer_1_color, &champad_layer_2_color,
+    &champad_layer_3_color, &champad_layer_4_color, &champad_layer_5_color,
+    &champad_layer_6_color, &champad_layer_7_color,
+};
+static uint8_t active_layer_id(void) {
+    return zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active());
+}
+#endif
+
+static enum led_color resting_color(void) {
+#if CHAMPAD_LED_SETTINGS
+    uint8_t id = active_layer_id();
+    if (LED_GET(layer_mode, 1, 0, 1) == 1 && id < ARRAY_SIZE(layer_colors)) {
+        return read_led_setting(layer_colors[id], 0, 0, 7);
+    }
+#endif
+    return LED_COLOR_OFF;
+}
 
 static const struct gpio_dt_spec led_red = GPIO_DT_SPEC_GET(DT_NODELABEL(led0), gpios);
 static const struct gpio_dt_spec led_green = GPIO_DT_SPEC_GET(DT_NODELABEL(led1), gpios);
@@ -200,7 +231,7 @@ static void led_work_locked(void) {
          * 250ms x 12 steps = about 3 seconds
          */
         if (step >= 12) {
-            show_color(LED_COLOR_OFF);
+            show_color(resting_color());
             current_pattern = LED_PATTERN_NONE;
             return;
         }
@@ -244,7 +275,7 @@ static void led_work_locked(void) {
             show_color(LED_COLOR_PURPLE);
             break;
         default:
-            show_color(LED_COLOR_OFF);
+            show_color(resting_color());
             current_pattern = LED_PATTERN_NONE;
             return;
         }
@@ -259,7 +290,7 @@ static void led_work_locked(void) {
          * ON/OFF x 3
          */
         if (step >= 6) {
-            show_color(LED_COLOR_OFF);
+            show_color(resting_color());
             current_pattern = LED_PATTERN_NONE;
             return;
         }
@@ -284,14 +315,14 @@ static void led_work_locked(void) {
             step++;
             k_work_reschedule(&led_work, K_MSEC(350));
         } else {
-            show_color(LED_COLOR_OFF);
+            show_color(resting_color());
             current_pattern = LED_PATTERN_NONE;
         }
         break;
 
     case LED_PATTERN_CUSTOM:
         if (step >= custom_steps) {
-            show_color(LED_COLOR_OFF);
+            show_color(resting_color());
             current_pattern = LED_PATTERN_NONE;
             return;
         }
@@ -302,7 +333,7 @@ static void led_work_locked(void) {
 
     case LED_PATTERN_NONE:
     default:
-        show_color(LED_COLOR_OFF);
+        show_color(resting_color());
         current_pattern = LED_PATTERN_NONE;
         return;
     }
@@ -388,24 +419,29 @@ ZMK_SUBSCRIPTION(champad_connection_status, zmk_usb_conn_state_changed);
 
 #if CHAMPAD_LED_SETTINGS
 static uint8_t previous_layer_id;
-static const struct zmk_custom_setting *const layer_colors[] = {
-    &champad_layer_0_color, &champad_layer_1_color, &champad_layer_2_color,
-    &champad_layer_3_color, &champad_layer_4_color, &champad_layer_5_color,
-    &champad_layer_6_color, &champad_layer_7_color,
-};
 static int champad_layer_listener(const zmk_event_t *eh) {
     ARG_UNUSED(eh);
     if (!status_led_initialized) {
         return ZMK_EV_EVENT_BUBBLE;
     }
-    uint8_t id = zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active());
+    uint8_t id = active_layer_id();
     if (id == previous_layer_id || id >= ARRAY_SIZE(layer_colors)) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     previous_layer_id = id;
-    int32_t color = read_led_setting(layer_colors[id], 0, 0, 7);
-    start_custom_pattern(color, LED_GET(layer_count, 3, 0, 10),
-                         LED_GET(layer_interval_ms, 120, 50, 1000));
+    if (LED_GET(layer_mode, 1, 0, 1) == 1) {
+        /* Do not interrupt a battery or connection notification. Its last
+         * step restores the current layer's steady color. */
+        k_mutex_lock(&led_state_lock, K_FOREVER);
+        if (current_pattern == LED_PATTERN_NONE) {
+            k_work_reschedule(&led_work, K_NO_WAIT);
+        }
+        k_mutex_unlock(&led_state_lock);
+    } else {
+        int32_t color = read_led_setting(layer_colors[id], 0, 0, 7);
+        start_custom_pattern(color, LED_GET(layer_count, 3, 0, 10),
+                             LED_GET(layer_interval_ms, 120, 50, 1000));
+    }
     return ZMK_EV_EVENT_BUBBLE;
 }
 ZMK_LISTENER(champad_layer_led, champad_layer_listener);
@@ -475,7 +511,29 @@ static int behavior_battery_led_init(const struct device *dev) {
     return 0;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+static const struct behavior_parameter_value_metadata led_mode_values[] = {
+    {.display_name = "Battery check", .value = LED_MODE_BATTERY, .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE},
+    {.display_name = "LED test", .value = LED_MODE_CHECK, .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE},
+    {.display_name = "White triple blink", .value = LED_MODE_DRAW, .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE},
+    {.display_name = "Green triple blink", .value = LED_MODE_DEFAULT, .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE},
+    {.display_name = "Green single blink", .value = LED_MODE_KANA, .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE},
+    {.display_name = "Blue single blink", .value = LED_MODE_EISU, .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE},
+};
+static const struct behavior_parameter_metadata_set led_mode_sets[] = {{
+    .param1_values = led_mode_values,
+    .param1_values_len = ARRAY_SIZE(led_mode_values),
+}};
+static const struct behavior_parameter_metadata led_mode_metadata = {
+    .sets_len = ARRAY_SIZE(led_mode_sets),
+    .sets = led_mode_sets,
+};
+#endif
+
 static const struct behavior_driver_api behavior_battery_led_driver_api = {
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .parameter_metadata = &led_mode_metadata,
+#endif
     .binding_pressed = on_keymap_binding_pressed,
     .binding_released = on_keymap_binding_released,
 };

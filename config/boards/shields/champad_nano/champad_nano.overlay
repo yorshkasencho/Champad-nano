@@ -62,6 +62,7 @@
     behaviors {
         bat_led: battery_led {
             compatible = "zmk,behavior-battery-led";
+            display-name = "Champad LED";
             #binding-cells = <1>;
         };
     };

@@ -3,12 +3,13 @@
 #include <dt-bindings/zmk/keys.h>
 
 / {
-    combos {
-        compatible = "zmk,combos";
+    runtime_combo_defaults {
+        compatible = "cormoran,runtime-combo-defaults";
         battery_check {
+            slot = <15>;
+            display-name = "Battery check";
             timeout-ms = <50>;
             key-positions = <11 12 13>;
-            layers = <0>;
             bindings = <&bat_led 0>;
         };
     };
